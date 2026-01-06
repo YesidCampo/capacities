@@ -10,6 +10,7 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.*;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.parameters.RequestBody;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
@@ -61,7 +62,14 @@ public class OpenApiConfig {
                             .addProperty("status", new IntegerSchema().format("int32"))
                             .addProperty("message", new StringSchema())
                             .addProperty("path", new StringSchema())
-                            .addProperty("timestamp", new StringSchema().format("date-time")));
+                            .addProperty("timestamp", new StringSchema().format("date-time")))
+                    .addSchemas("CapacityListSuccessResponse", new Schema<>()
+                            .addProperty("status", new IntegerSchema().format("int32"))
+                            .addProperty("message", new StringSchema())
+                            .addProperty("path", new StringSchema())
+                            .addProperty("timestamp", new StringSchema().format("date-time"))
+                            .addProperty("data", new ArraySchema()
+                                    .items(new Schema<>().$ref("#/components/schemas/CapacityResponse"))));
 
             PathItem saveCapacityPath = new PathItem()
                     .post(new Operation()
@@ -82,6 +90,41 @@ public class OpenApiConfig {
                                                             .schema(new Schema<>().$ref("#/components/schemas/CapacitySuccessResponse")))))
                                     .addApiResponse("400", new ApiResponse()
                                             .description("Validation error")
+                                            .content(new Content().addMediaType("application/json",
+                                                    new io.swagger.v3.oas.models.media.MediaType()
+                                                            .schema(new Schema<>().$ref("#/components/schemas/ErrorResponse"))))))
+                    )
+                    .get(new Operation()
+                            .operationId("getAllCapacitiesWithTechnologies")
+                            .tags(List.of("Capacity"))
+                            .summary("Get all capacities with technologies paginated")
+                            .description("Retrieves all capacities along with their associated technologies, with pagination and sorting support")
+                            .addParametersItem(new Parameter()
+                                    .name("page")
+                                    .in("query")
+                                    .required(false)
+                                    .description("Page number (starts at 0)")
+                                    .schema(new IntegerSchema().minimum(java.math.BigDecimal.ZERO)._default(0)))
+                            .addParametersItem(new Parameter()
+                                    .name("size")
+                                    .in("query")
+                                    .required(false)
+                                    .description("Number of items per page")
+                                    .schema(new IntegerSchema().minimum(java.math.BigDecimal.ONE).maximum(java.math.BigDecimal.valueOf(100))._default(10)))
+                            .addParametersItem(new Parameter()
+                                    .name("sort")
+                                    .in("query")
+                                    .required(false)
+                                    .description("Sort field and direction. Format: field,direction. Valid fields: 'name', 'tech_count'. Direction: 'asc', 'desc'. Example: 'name,asc' or 'tech_count,desc'")
+                                    .schema(new StringSchema()._default("name,asc")))
+                            .responses(new ApiResponses()
+                                    .addApiResponse("200", new ApiResponse()
+                                            .description("Capacities with technologies retrieved successfully")
+                                            .content(new Content().addMediaType("application/json",
+                                                    new io.swagger.v3.oas.models.media.MediaType()
+                                                            .schema(new Schema<>().$ref("#/components/schemas/CapacityListSuccessResponse")))))
+                                    .addApiResponse("400", new ApiResponse()
+                                            .description("Invalid pagination or sorting parameters")
                                             .content(new Content().addMediaType("application/json",
                                                     new io.swagger.v3.oas.models.media.MediaType()
                                                             .schema(new Schema<>().$ref("#/components/schemas/ErrorResponse"))))))

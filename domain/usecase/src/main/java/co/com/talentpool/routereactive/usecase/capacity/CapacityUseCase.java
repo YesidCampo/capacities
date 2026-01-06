@@ -3,11 +3,15 @@ package co.com.talentpool.routereactive.usecase.capacity;
 import co.com.talentpool.routereactive.model.capacity.Capacity;
 import co.com.talentpool.routereactive.model.capacity.gateways.CapacityRepository;
 import co.com.talentpool.routereactive.model.technologydata.gateways.TechnologyDataRepository;
+import co.com.talentpool.routereactive.usecase.capacity.dto.CapacityCompletedResponse;
 import co.com.talentpool.routereactive.usecase.capacity.enums.CapacityError;
 import co.com.talentpool.routereactive.usecase.capacity.utils.CapacityValidator;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class CapacityUseCase {
@@ -53,6 +57,25 @@ public class CapacityUseCase {
                     return technologyDataRepository.saveAllTechnologiesByCapacityId(capacityWithTechnologies)
                             .thenReturn(capacityWithTechnologies);
                 });
+    }
+
+
+    public Flux<CapacityCompletedResponse> getAllCapacitiesWithTechnologies(int page, int size, String sortBy, String sortDirection) {
+        return capacityRepository.findAllPaginated(page, size, sortBy, sortDirection)
+                .concatMap(capacity -> technologyDataRepository.getTechnologiesByCapacityId(capacity.getId())
+                        .map(capacityResponse -> CapacityCompletedResponse.builder()
+                                .id(capacityResponse.getIdCapacity())
+                                .name(capacity.getName())
+                                .description(capacity.getDescription())
+                                .technologies(capacityResponse.getTechnologies())
+                                .build())
+                        .defaultIfEmpty(CapacityCompletedResponse.builder()
+                                .id(capacity.getId())
+                                .name(capacity.getName())
+                                .description(capacity.getDescription())
+                                .technologies(Set.of())
+                                .build())
+                );
     }
 
 }

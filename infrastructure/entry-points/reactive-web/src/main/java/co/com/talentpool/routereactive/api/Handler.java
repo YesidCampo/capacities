@@ -5,6 +5,7 @@ import co.com.talentpool.routereactive.api.dtos.response.BaseResponse;
 import co.com.talentpool.routereactive.api.dtos.response.CapacityResponseDTO;
 import co.com.talentpool.routereactive.api.mapper.CapacityDTOMapper;
 import co.com.talentpool.routereactive.usecase.capacity.CapacityUseCase;
+import co.com.talentpool.routereactive.usecase.capacity.dto.CapacityCompletedResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -35,6 +37,33 @@ public class Handler {
                             .timestamp(LocalDateTime.now())
                             .data(capacity)
                             .build();
+                    return ServerResponse.ok()
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .bodyValue(body);
+                });
+    }
+
+    public Mono<ServerResponse> getAllCapacitiesWithTechnologies(ServerRequest serverRequest) {
+        String path = serverRequest.path();
+        int page = Integer.parseInt(serverRequest.queryParam("page").orElse("0"));
+        int size = Integer.parseInt(serverRequest.queryParam("size").orElse("10"));
+        String sort = serverRequest.queryParam("sort").orElse("name,asc");
+
+        String[] sortParts = sort.split(",");
+        String sortBy = sortParts.length > 0 ? sortParts[0] : "name";
+        String sortDirection = sortParts.length > 1 ? sortParts[1] : "asc";
+
+        return capacityUseCase.getAllCapacitiesWithTechnologies(page, size, sortBy, sortDirection)
+                .collectList()
+                .flatMap(response -> {
+                    BaseResponse<List<CapacityCompletedResponse>> body =
+                            BaseResponse.<List<CapacityCompletedResponse>>builder()
+                                    .status(200)
+                                    .message("Capacities retrieved successfully")
+                                    .path(path)
+                                    .timestamp(LocalDateTime.now())
+                                    .data(response)
+                                    .build();
                     return ServerResponse.ok()
                             .contentType(MediaType.APPLICATION_JSON)
                             .bodyValue(body);

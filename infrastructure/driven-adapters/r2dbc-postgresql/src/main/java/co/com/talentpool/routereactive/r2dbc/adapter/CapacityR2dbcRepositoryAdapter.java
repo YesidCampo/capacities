@@ -7,6 +7,7 @@ import co.com.talentpool.routereactive.r2dbc.helper.ReactiveAdapterOperations;
 import co.com.talentpool.routereactive.r2dbc.repository.CapacityR2dbcRepository;
 import org.reactivecommons.utils.ObjectMapper;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Repository
@@ -24,6 +25,13 @@ public class CapacityR2dbcRepositoryAdapter extends ReactiveAdapterOperations<
     @Override
     public Mono<Capacity> save(Capacity capacity) {
         return super.save(capacity);
+    }
+
+    @Override
+    public Flux<Capacity> findAllPaginated(int page, int size, String sortBy, String sortDirection) {
+        int offset = page * size;
+        return repository.findAllPaginated(offset, size, sortBy, sortDirection)
+                .map(this::toEntity);
     }
 
 //    @Override

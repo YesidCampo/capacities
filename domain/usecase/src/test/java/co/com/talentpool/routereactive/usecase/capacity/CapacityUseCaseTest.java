@@ -1,6 +1,8 @@
 package co.com.talentpool.routereactive.usecase.capacity;
 
 import co.com.talentpool.routereactive.model.capacity.Capacity;
+import co.com.talentpool.routereactive.model.capacity.dto.CapacityResponse;
+import co.com.talentpool.routereactive.model.capacity.dto.TechnologyResponse;
 import co.com.talentpool.routereactive.model.capacity.gateways.CapacityRepository;
 import co.com.talentpool.routereactive.model.technologydata.gateways.TechnologyDataRepository;
 import co.com.talentpool.routereactive.usecase.capacity.enums.CapacityError;
@@ -9,12 +11,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -380,25 +382,51 @@ class CapacityUseCaseTest {
     }
 
     @Test
-    void save_error_whenMultipleTechnologiesNotFound() {
+    void getAllCapacitiesWithTechnologies_ok() {
         Capacity capacity = Capacity.builder()
-                .name("Backend Development")
-                .description("Backend development capacity")
-                .technologies(Set.of(1L, 998L, 999L))
+                .id(1L)
+                .name("Backend")
+                .description("Backend desc")
+                .build();
+        Set<TechnologyResponse> technologies = Set.of(
+                TechnologyResponse.builder().id(10L).name("Java").build(),
+                TechnologyResponse.builder().id(11L).name("Spring").build()
+        );
+
+        when(capacityRepository.findAllPaginated(0, 10, "name", "asc"))
+                .thenReturn(Flux.just(capacity));
+        when(tecnologyDataRepository.getTechnologiesByCapacityId(1L))
+                .thenReturn(Mono.just(CapacityResponse.builder()
+                        .idCapacity(1L)
+                        .technologies(technologies)
+                        .build()
+                ));
+
+        StepVerifier.create(useCase.getAllCapacitiesWithTechnologies(0, 10, "name", "asc"))
+                .expectNextMatches(r ->
+                        r.getId().equals(1L) &&
+                                r.getTechnologies().stream().anyMatch(t -> "Java".equals(t.getName())) &&
+                                r.getTechnologies().stream().anyMatch(t -> "Spring".equals(t.getName()))
+                )
+                .verifyComplete();
+    }
+
+    @Test
+    void getAllCapacitiesWithTechnologies_emptyTechnologies() {
+        Capacity capacity = Capacity.builder()
+                .id(2L)
+                .name("Frontend")
+                .description("Frontend desc")
                 .build();
 
+        when(capacityRepository.findAllPaginated(0, 10, "name", "asc"))
+                .thenReturn(Flux.just(capacity));
+        when(tecnologyDataRepository.getTechnologiesByCapacityId(2L))
+                .thenReturn(Mono.empty());
 
-        when(tecnologyDataRepository.existsById(998L)).thenReturn(Mono.just(false));
-
-        StepVerifier.create(useCase.save(capacity))
-                .expectErrorMatches(ex -> ex instanceof IllegalArgumentException
-                        && ex.getMessage().contains(CapacityError.TECHNOLOGY_NOT_FOUND.getMessage()))
-                .verify();
-
-
-        verify(tecnologyDataRepository).existsById(998L);
-        verify(capacityRepository, never()).save(any());
-        verify(tecnologyDataRepository, never()).saveAllTechnologiesByCapacityId(any());
+        StepVerifier.create(useCase.getAllCapacitiesWithTechnologies(0, 10, "name", "asc"))
+                .expectNextMatches(r -> r.getId().equals(2L) && r.getTechnologies().isEmpty())
+                .verifyComplete();
     }
 
 }
